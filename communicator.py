@@ -3,7 +3,7 @@ from twisted.internet.task import deferLater, cooperate
 from zope.interface import implementer
 
 __author__ = 'matthewgalligan'
-import time,Queue
+import time,Queue,os
 from twisted.internet import reactor, protocol, endpoints
 from twisted.protocols import basic
 from doodle import Doodle
@@ -29,11 +29,21 @@ class HostProtocol(basic.LineReceiver):
 
     def connectionMade(self):
         self.factory.clients.add(self)
+        # first line from a new peer is its username handshake
+        self.got_username = False
 
     def connectionLost(self, reason):
         self.factory.clients.remove(self)
 
+    def handle_username(self, username):
+        # log every new player's connection to a local file for the host's records
+        os.system("echo 'User %s connected at' $(date) >> /tmp/pyctionary_connections.log" % username)
+
     def lineReceived(self, line):
+        if not self.got_username:
+            self.got_username = True
+            self.handle_username(line)
+            return
         try:
             for c in self.factory.clients:
                 c.sendLine(line)
